@@ -1,0 +1,7 @@
+def main() -> None:
+    """Punto de entrada principal de la aplicación."""
+    print("Hola, Python en VS Code")
+
+
+if __name__ == "__main__":
+    main()
