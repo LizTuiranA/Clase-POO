@@ -1,7 +1,86 @@
-def main() -> None:
-    """Punto de entrada principal de la aplicación."""
-    print("Hola, Python en VS Code")
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+from enum import Enum
+from typing import Dict, List
 
 
-if __name__ == "__main__":
-    main()
+class DomainError(Exception):
+    """Errores del dominio (validaciones de negocio)."""
+
+
+@dataclass(frozen=True)
+class Product:
+    code: str
+    description: str
+    price: Decimal
+
+
+class OrderStatus(str, Enum):
+    DRAFT = "DRAFT"
+    CONFIRMED = "CONFIRMED"
+    PACKED = "PACKED"
+    SHIPPED = "SHIPPED"
+    CANCELED = "CANCELED"
+
+
+@dataclass
+class OrderItem:
+    product: Product
+    qty: int
+    unit_price: Decimal
+
+    def subtotal(self) -> Decimal:
+        return self.unit_price * Decimal(self.qty)
+
+
+@dataclass
+class Order:
+    id: str
+    customer_email: str
+    items: List[OrderItem] = field(default_factory=list)
+    status: OrderStatus = OrderStatus.DRAFT
+
+    def add_item(self, product: Product, qty: int) -> None:
+        if self.status != OrderStatus.DRAFT:
+            raise DomainError("Solo se pueden agregar ítems en estado DRAFT.")
+        if qty <= 0:
+            raise DomainError("La cantidad debe ser mayor a 0.")
+        self.items.append(OrderItem(product=product, qty=qty, unit_price=product.price))
+
+    def total(self) -> Decimal:
+        return sum((item.subtotal() for item in self.items), Decimal("0"))
+
+    def cancel(self) -> None:
+        if self.status in {OrderStatus.SHIPPED, OrderStatus.CANCELED}:
+            raise DomainError("No se puede cancelar una orden enviada o ya cancelada.")
+        self.status = OrderStatus.CANCELED
+
+
+@dataclass(frozen=True)
+class Complaint:
+    id: str
+    order_id: str
+    message: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class Carrier:
+    name: str
+
+    def quote(self, weight_kg: float, distance_km: float) -> Decimal:
+        # Regla simple de ejemplo. Puedes cambiarla en el “test de desempeño”.
+        if weight_kg <= 0 or distance_km <= 0:
+            raise DomainError("Peso y distancia deben ser mayores a 0.")
+        base = Decimal("8000")
+        return base + Decimal(str(weight_kg * 1200)) + Decimal(str(distance_km * 15))
+
+
+@dataclass(frozen=True)
+class Shipment:
+    order_id: str
+    carrier: Carrier
+    tracking: str
